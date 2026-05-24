@@ -2,6 +2,29 @@
 
 This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
 
+## ⚠️ Expo Go is NOT supported
+
+This project uses `@react-native-ml-kit/text-recognition` for on-device OCR price detection. This package includes a native module (Google ML Kit) that **cannot run inside Expo Go**.
+
+You must use a **development build** to run this app:
+
+```bash
+# Generate native project files (already done — android/ exists)
+npx expo prebuild
+
+# Run on Android with a development build
+npx expo run:android
+
+# Run on iOS with a development build
+npx expo run:ios
+```
+
+Do **not** use `npx expo start` and scan the QR code with the Expo Go app — the OCR feature will crash at runtime because the native module will not be available.
+
+See the [Expo development builds documentation](https://docs.expo.dev/develop/development-builds/introduction/) for more details.
+
+---
+
 ## Get started
 
 1. Install dependencies
@@ -18,10 +41,10 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
 
 In the output, you'll find options to open the app in a
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
+- [development build](https://docs.expo.dev/develop/development-builds/introduction/) ← **required for OCR feature**
 - [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
 - [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+- ~~[Expo Go](https://expo.dev/go)~~ — **not supported** (native OCR module is incompatible)
 
 You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 

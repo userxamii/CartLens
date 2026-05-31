@@ -2,17 +2,17 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
 import {
-  Alert, Animated,
-  FlatList,
-  Keyboard, KeyboardAvoidingView, Modal, Platform,
-  StyleSheet,
-  Text, TextInput, TouchableOpacity,
-  View,
+    Alert, Animated,
+    Keyboard, KeyboardAvoidingView, Modal, Platform,
+    ScrollView, StyleSheet,
+    Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomNav } from '../lib/bottomnav';
 import { sessionStore } from '../lib/sessionStore';
 import { supabase } from '../lib/supabase';
+import { getTheme } from '../lib/theme';
+import { useThemeStore } from '../lib/themeStore';
 import { saveSession } from './history';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -25,6 +25,8 @@ interface CartItem {
   price: number;
 }
 
+type C = ReturnType<typeof getTheme>;
+
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 const formatPeso = (n: number) =>
@@ -34,26 +36,26 @@ const generateId = () => `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 
 // ─── Budget Meter ─────────────────────────────────────────────────────────────
 
-function BudgetMeter({ total, budget }: { total: number; budget: number }) {
+function BudgetMeter({ total, budget, C }: { total: number; budget: number; C: ReturnType<typeof getTheme> }) {
   const ratio = budget > 0 ? Math.min(total / budget, 1) : 0;
   const pct = Math.round(ratio * 100);
-  const barColor = ratio >= 1 ? '#EF4444' : ratio >= 0.8 ? '#F59E0B' : '#10B981';
+  const barColor = ratio >= 1 ? '#EF4444' : ratio >= 0.8 ? '#F59E0B' : '#F97316';
   const label = ratio >= 1 ? 'Over Budget!' : ratio >= 0.8 ? 'Almost Full' : 'On Track';
 
   return (
-    <View style={styles.meterContainer}>
-      <View style={styles.meterHeader}>
-        <Text style={styles.meterLabel}>Budget Usage</Text>
-        <View style={[styles.statusBadge, { backgroundColor: barColor + '22', borderColor: barColor }]}>
-          <Text style={[styles.statusText, { color: barColor }]}>{label}</Text>
+    <View style={[s.meterContainer, { backgroundColor: C.surface, borderColor: C.border }]}>
+      <View style={s.meterHeader}>
+        <Text style={[s.meterLabel, { color: C.textSub }]}>Budget Usage</Text>
+        <View style={[s.statusBadge, { backgroundColor: barColor + '22', borderColor: barColor }]}>
+          <Text style={[s.statusText, { color: barColor }]}>{label}</Text>
         </View>
       </View>
-      <View style={styles.trackOuter}>
-        <View style={[styles.trackFill, { width: `${pct}%` as any, backgroundColor: barColor }]} />
+      <View style={[s.trackOuter, { backgroundColor: C.surfaceAlt }]}>
+        <View style={[s.trackFill, { width: `${pct}%` as any, backgroundColor: barColor }]} />
       </View>
-      <View style={styles.meterFooter}>
-        <Text style={styles.meterSub}>{formatPeso(total)} spent</Text>
-        <Text style={styles.meterSub}>{formatPeso(Math.max(budget - total, 0))} left</Text>
+      <View style={s.meterFooter}>
+        <Text style={[s.meterSub, { color: C.textSub }]}>{formatPeso(total)} spent</Text>
+        <Text style={[s.meterSub, { color: C.textSub }]}>{formatPeso(Math.max(budget - total, 0))} left</Text>
       </View>
     </View>
   );
@@ -61,45 +63,31 @@ function BudgetMeter({ total, budget }: { total: number; budget: number }) {
 
 // ─── Cart Item Row ────────────────────────────────────────────────────────────
 
-interface CartItemRowProps {
-  item: CartItem;
-  index: number;
+function CartItemRow({ item, index, onDelete, onEditPress, C }: {
+  item: CartItem; index: number;
   onDelete: (id: string) => void;
   onEditPress: (item: CartItem) => void;
-}
-
-function CartItemRow({ item, index, onDelete, onEditPress }: CartItemRowProps) {
+  C: ReturnType<typeof getTheme>;
+}) {
   return (
-    <View style={styles.itemRow}>
-      <View style={styles.itemIndex}>
-        <Text style={styles.itemIndexText}>{index + 1}</Text>
+    <View style={[s.itemRow, { backgroundColor: C.surface, borderColor: C.border }]}>
+      <View style={[s.itemIndex, { backgroundColor: C.accentDim }]}>
+        <Text style={[s.itemIndexText, { color: C.accent }]}>{index + 1}</Text>
       </View>
-
-      <View style={styles.itemDetails}>
-        <Text style={styles.itemName} numberOfLines={1}>{item.name}</Text>
-        <View style={styles.itemMeta}>
-          <Text style={styles.metaText}>×{item.quantity}</Text>
-          <Text style={styles.metaSep}>@</Text>
-          <Text style={styles.metaText}>{formatPeso(item.unitPrice)}</Text>
+      <View style={s.itemDetails}>
+        <Text style={[s.itemName, { color: C.text }]} numberOfLines={1}>{item.name}</Text>
+        <View style={s.itemMeta}>
+          <Text style={[s.metaText, { color: C.textSub }]}>×{item.quantity}</Text>
+          <Text style={[s.metaSep, { color: C.textMuted }]}>@</Text>
+          <Text style={[s.metaText, { color: C.textSub }]}>{formatPeso(item.unitPrice)}</Text>
         </View>
       </View>
-
-      <Text style={styles.itemPrice}>{formatPeso(item.price)}</Text>
-
-      <TouchableOpacity
-        onPress={() => onEditPress(item)}
-        style={styles.editBtn}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-      >
-        <Ionicons name="pencil" size={16} color="#10B981" />
+      <Text style={[s.itemPrice, { color: C.accent }]}>{formatPeso(item.price)}</Text>
+      <TouchableOpacity onPress={() => onEditPress(item)} style={s.editBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+        <Ionicons name="pencil" size={16} color={C.accent} />
       </TouchableOpacity>
-
-      <TouchableOpacity
-        onPress={() => onDelete(item.id)}
-        style={styles.deleteBtn}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-      >
-        <Ionicons name="trash-outline" size={16} color="#6B7280" />
+      <TouchableOpacity onPress={() => onDelete(item.id)} style={s.deleteBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+        <Ionicons name="trash-outline" size={16} color={C.textMuted} />
       </TouchableOpacity>
     </View>
   );
@@ -107,13 +95,12 @@ function CartItemRow({ item, index, onDelete, onEditPress }: CartItemRowProps) {
 
 // ─── Edit Modal ───────────────────────────────────────────────────────────────
 
-interface EditModalProps {
+function EditModal({ item, onClose, onSave, C }: {
   item: CartItem | null;
   onClose: () => void;
   onSave: (id: string, updates: { name: string; unitPrice: number; quantity: number }) => void;
-}
-
-function EditModal({ item, onClose, onSave }: EditModalProps) {
+  C: ReturnType<typeof getTheme>;
+}) {
   const [draftName, setDraftName] = useState(item?.name ?? '');
   const [draftPrice, setDraftPrice] = useState(item?.unitPrice.toString() ?? '');
   const [draftQty, setDraftQty] = useState(item?.quantity.toString() ?? '');
@@ -126,81 +113,65 @@ function EditModal({ item, onClose, onSave }: EditModalProps) {
     const name = draftName.trim();
     const price = parseFloat(draftPrice);
     const qty = parseInt(draftQty, 10);
-
     if (!name) { Alert.alert('Invalid Name', 'Product name cannot be empty.'); return; }
     if (isNaN(price) || price <= 0) { Alert.alert('Invalid Price', 'Please enter a valid price.'); return; }
     if (isNaN(qty) || qty < 1) { Alert.alert('Invalid Quantity', 'Quantity must be at least 1.'); return; }
-
     onSave(item!.id, { name, unitPrice: price, quantity: qty });
   };
 
   return (
     <Modal visible={!!item} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalContent}>
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Edit Item</Text>
+      <View style={s.modalOverlay}>
+        <View style={[s.modalContent, { backgroundColor: C.surface, borderColor: C.border }]}>
+          <View style={[s.modalHeader, { borderBottomColor: C.border }]}>
+            <Text style={[s.modalTitle, { color: C.text }]}>Edit Item</Text>
             <TouchableOpacity onPress={onClose}>
-              <Ionicons name="close" size={24} color="#F9FAFB" />
+              <Ionicons name="close" size={24} color={C.text} />
             </TouchableOpacity>
           </View>
-
-          <View style={styles.modalBody}>
-            <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>Product Name</Text>
+          <View style={s.modalBody}>
+            <View style={s.fieldGroup}>
+              <Text style={[s.fieldLabel, { color: C.textSub }]}>Product Name</Text>
               <TextInput
-                style={styles.modalInput}
-                value={draftName}
-                onChangeText={setDraftName}
-                placeholder="Product name"
-                placeholderTextColor="#374151"
-                maxLength={40}
-                autoFocus
+                style={[s.modalInput, { backgroundColor: C.surfaceAlt, borderColor: C.borderLight, color: C.text }]}
+                value={draftName} onChangeText={setDraftName}
+                placeholder="Product name" placeholderTextColor={C.textMuted}
+                maxLength={40} autoFocus
               />
             </View>
-
-            <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>Unit Price</Text>
-              <View style={styles.priceFieldWrapper}>
-                <Text style={styles.pesoPrefix}>₱</Text>
+            <View style={s.fieldGroup}>
+              <Text style={[s.fieldLabel, { color: C.textSub }]}>Unit Price</Text>
+              <View style={[s.priceFieldWrapper, { backgroundColor: C.surfaceAlt, borderColor: C.borderLight }]}>
+                <Text style={[s.pesoPrefix, { color: C.accent }]}>₱</Text>
                 <TextInput
-                  style={[styles.modalInput, { flex: 1, borderWidth: 0 }]}
-                  value={draftPrice}
-                  onChangeText={setDraftPrice}
-                  placeholder="0.00"
-                  placeholderTextColor="#374151"
-                  keyboardType="decimal-pad"
+                  style={[s.modalInput, { flex: 1, borderWidth: 0, color: C.text }]}
+                  value={draftPrice} onChangeText={setDraftPrice}
+                  placeholder="0.00" placeholderTextColor={C.textMuted} keyboardType="decimal-pad"
                 />
               </View>
             </View>
-
-            <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>Quantity</Text>
+            <View style={s.fieldGroup}>
+              <Text style={[s.fieldLabel, { color: C.textSub }]}>Quantity</Text>
               <TextInput
-                style={styles.modalInput}
-                value={draftQty}
-                onChangeText={setDraftQty}
-                placeholder="1"
-                placeholderTextColor="#374151"
-                keyboardType="number-pad"
+                style={[s.modalInput, { backgroundColor: C.surfaceAlt, borderColor: C.borderLight, color: C.text }]}
+                value={draftQty} onChangeText={setDraftQty}
+                placeholder="1" placeholderTextColor={C.textMuted} keyboardType="number-pad"
               />
             </View>
-
             {draftPriceNum > 0 && draftQtyNum > 0 && (
-              <View style={styles.lineTotalPreview}>
-                <Text style={styles.modalLineTotalLabel}>Line Total</Text>
-                <Text style={styles.lineTotalHighlight}>{formatPeso(draftLineTotal)}</Text>
+              <View style={[s.lineTotalPreview, { backgroundColor: C.accentDim, borderColor: C.accent + '44' }]}>
+                <Text style={[s.modalLineTotalLabel, { color: C.textSub }]}>Line Total</Text>
+                <Text style={[s.lineTotalHighlight, { color: C.accent }]}>{formatPeso(draftLineTotal)}</Text>
               </View>
             )}
           </View>
-
-          <View style={styles.modalFooter}>
-            <TouchableOpacity style={styles.modalCancelBtn} onPress={onClose} activeOpacity={0.85}>
-              <Text style={styles.modalCancelText}>Cancel</Text>
+          <View style={[s.modalFooter, { borderTopColor: C.border }]}>
+            <TouchableOpacity style={[s.modalCancelBtn, { backgroundColor: C.surfaceAlt, borderColor: C.border }]} onPress={onClose} activeOpacity={0.85}>
+              <Text style={[s.modalCancelText, { color: C.textSub }]}>Cancel</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.modalSaveBtn} onPress={handleSave} activeOpacity={0.85}>
-              <Ionicons name="checkmark" size={16} color="#0A0F1E" />
-              <Text style={styles.modalSaveText}>Save</Text>
+            <TouchableOpacity style={[s.modalSaveBtn, { backgroundColor: C.accent }]} onPress={handleSave} activeOpacity={0.85}>
+              <Ionicons name="checkmark" size={16} color="#120D07" />
+              <Text style={s.modalSaveText}>Save</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -213,49 +184,49 @@ function EditModal({ item, onClose, onSave }: EditModalProps) {
 
 export default function CartScreen() {
   const params = useLocalSearchParams<{ confirmedPrice?: string; confirmedName?: string }>();
+  const { theme } = useThemeStore();
+  const C = getTheme(theme === 'dark');
 
-  const [items, setItems] = useState<CartItem[]>([]);
+  const [items, setItems] = useState<CartItem[]>(() => sessionStore.getCartItems());
   const [itemName, setItemName] = useState('');
   const [itemPrice, setItemPrice] = useState('');
   const [itemQty, setItemQty] = useState('1');
-  const [budget, setBudget] = useState('');
-  const [budgetSet, setBudgetSet] = useState(false);
+  const [budget, setBudget] = useState(() => sessionStore.getBudget());
+  const [budgetSet, setBudgetSet] = useState(() => !!sessionStore.getBudget());
   const [budgetInput, setBudgetInput] = useState('');
   const [userName, setUserName] = useState('');
   const [editingItem, setEditingItem] = useState<CartItem | null>(null);
+  const [showAddForm, setShowAddForm] = useState(false);
 
+  const nameInputRef = useRef<TextInput>(null);
   const priceRef = useRef<TextInput>(null);
   const qtyRef = useRef<TextInput>(null);
   const shakeAnim = useRef(new Animated.Value(0)).current;
   const router = useRouter();
 
-  const total = items.reduce((s, i) => s + i.price, 0);
+  const total = items.reduce((sum, i) => sum + i.price, 0);
   const budgetNum = parseFloat(budget) || 0;
   const unitPriceNum = parseFloat(itemPrice) || 0;
   const qtyNum = parseInt(itemQty, 10) || 1;
   const lineTotal = unitPriceNum * qtyNum;
 
+  React.useEffect(() => { sessionStore.setCartItems(items); }, [items]);
+
   useFocusEffect(useCallback(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
-      const email = session?.user?.email ?? '';
-      setUserName(email.split('@')[0] ?? '');
+      setUserName(session?.user?.email?.split('@')[0] ?? '');
     });
-    const savedBudget = sessionStore.getBudget();
-    if (savedBudget) {
-      setBudget(savedBudget);
-      setBudgetSet(true);
-    }
+    const saved = sessionStore.getBudget();
+    if (saved) { setBudget(saved); setBudgetSet(true); }
   }, []));
 
   React.useEffect(() => {
     const price = parseFloat(params.confirmedPrice ?? '');
     const name = (params.confirmedName ?? '').trim();
     if (!name || isNaN(price) || price <= 0) return;
-
     const newItem: CartItem = { id: generateId(), name, unitPrice: price, quantity: 1, price };
     setItems((prev) => {
-      const newTotal = prev.reduce((s, i) => s + i.price, 0) + price;
-      checkBudgetAlert(newTotal, name);
+      checkBudgetAlert(prev.reduce((s, i) => s + i.price, 0) + price, name);
       return [newItem, ...prev];
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -274,152 +245,111 @@ export default function CartScreen() {
     if (!budgetSet || budgetNum <= 0) return;
     if (newTotal > budgetNum) {
       Alert.alert('⚠️ Over Budget!',
-        name
-          ? `Adding "${name}" puts you over budget by ${formatPeso(newTotal - budgetNum)}.`
-          : `Cart total ${formatPeso(newTotal)} exceeds budget of ${formatPeso(budgetNum)}.`
+        name ? `Adding "${name}" puts you over budget by ${formatPeso(newTotal - budgetNum)}.`
+             : `Cart total ${formatPeso(newTotal)} exceeds budget of ${formatPeso(budgetNum)}.`
       );
     } else if (newTotal / budgetNum >= 0.8) {
-      Alert.alert('🟡 Almost at Limit',
-        `You've used ${Math.round((newTotal / budgetNum) * 100)}% of your budget.`
-      );
+      Alert.alert('🟡 Almost at Limit', `You've used ${Math.round((newTotal / budgetNum) * 100)}% of your budget.`);
     }
   };
 
   const handleSetBudget = () => {
     const val = parseFloat(budgetInput);
     if (!budgetInput || isNaN(val) || val <= 0) { shake(); return; }
-    setBudget(budgetInput);
-    setBudgetSet(true);
-    sessionStore.setBudget(budgetInput);
-    Keyboard.dismiss();
+    setBudget(budgetInput); setBudgetSet(true); sessionStore.setBudget(budgetInput); Keyboard.dismiss();
   };
 
   const handleAddItem = () => {
     const uPrice = parseFloat(itemPrice);
     const qty = parseInt(itemQty, 10);
-
     if (!itemName.trim()) { shake(); Alert.alert('Missing Name', 'Please enter a product name.'); return; }
     if (!itemPrice || isNaN(uPrice) || uPrice <= 0) { shake(); Alert.alert('Invalid Price', 'Please enter a valid unit price.'); return; }
     if (!itemQty || isNaN(qty) || qty < 1) { shake(); Alert.alert('Invalid Quantity', 'Quantity must be at least 1.'); return; }
-
     const linePrice = uPrice * qty;
     const newItem: CartItem = { id: generateId(), name: itemName.trim(), unitPrice: uPrice, quantity: qty, price: linePrice };
-    const newTotal = total + linePrice;
-
-    setItems((prev) => [newItem, ...prev]);
-    checkBudgetAlert(newTotal, itemName.trim());
-    setItemName('');
-    setItemPrice('');
-    setItemQty('1');
-    Keyboard.dismiss();
+    setItems((prev) => { checkBudgetAlert(total + linePrice, itemName.trim()); return [newItem, ...prev]; });
+    setItemName(''); setItemPrice(''); setItemQty('1');
+    Keyboard.dismiss(); setShowAddForm(false);
   };
 
   const handleDeleteItem = (id: string) => setItems((p) => p.filter((i) => i.id !== id));
 
   const handleSaveEdit = (id: string, updates: { name: string; unitPrice: number; quantity: number }) => {
-    setItems((p) => p.map((i) => {
-      if (i.id !== id) return i;
-      return { ...i, ...updates, price: updates.unitPrice * updates.quantity };
-    }));
+    setItems((p) => p.map((i) => i.id !== id ? i : { ...i, ...updates, price: updates.unitPrice * updates.quantity }));
     setEditingItem(null);
   };
 
   const handleSaveSession = () => {
     if (items.length === 0) { Alert.alert('Empty Cart', 'Add items before saving a session.'); return; }
-    Alert.alert(
-      'Save Session',
-      `Save this shopping trip (${items.length} items, ${formatPeso(total)}) to history?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Save & Clear', style: 'default',
-          onPress: async () => {
-            await saveSession({
-              date: new Date().toISOString(),
-              items: items.map((item) => ({
-                id: item.id, name: item.name,
-                unit_price: item.unitPrice, quantity: item.quantity, price: item.price,
-              })),
-              total, budget: budgetNum,
-            });
-            setItems([]);
-            Alert.alert('Saved!', 'Session saved to your purchase history.');
-          },
-        },
-      ]
-    );
+    Alert.alert('Save Session', `Save this shopping trip (${items.length} items, ${formatPeso(total)}) to history?`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Save & Clear', style: 'default', onPress: async () => {
+        await saveSession({
+          date: new Date().toISOString(),
+          items: items.map((i) => ({ id: i.id, name: i.name, unit_price: i.unitPrice, quantity: i.quantity, price: i.price })),
+          total, budget: budgetNum,
+        });
+        setItems([]);
+        Alert.alert('Saved!', 'Session saved to your purchase history.');
+      }},
+    ]);
   };
 
   const handleLogout = () => {
     Alert.alert('Log Out', 'Are you sure you want to log out?', [
       { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Log Out', style: 'destructive',
-        onPress: async () => {
-          sessionStore.clearBudget();
-          sessionStore.setDisplayName('');
-          await supabase.auth.signOut();
-          router.replace('/auth' as any);
-        },
-      },
+      { text: 'Log Out', style: 'destructive', onPress: async () => {
+        sessionStore.clearBudget(); sessionStore.setDisplayName(); sessionStore.clearChatMessages();
+        await supabase.auth.signOut(); router.replace('/auth' as any);
+      }},
     ]);
   };
 
   // ── Budget Setup Screen ──────────────────────────────────────────────────────
   if (!budgetSet) {
     return (
-      <SafeAreaView style={styles.safeArea}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.budgetSetupContainer}
-        >
-          <View style={styles.stepRow}>
-            <View style={styles.stepDone}><Ionicons name="checkmark" size={12} color="#0A0F1E" /></View>
-            <View style={styles.stepLine} />
-            <View style={styles.stepActive}><Text style={styles.stepActiveText}>2</Text></View>
-            <View style={styles.stepLineInactive} />
-            <View style={styles.stepInactive}><Text style={styles.stepInactiveText}>3</Text></View>
+      <SafeAreaView style={[s.safeArea, { backgroundColor: C.bg }]}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={s.budgetSetupContainer}>
+          <View style={s.stepRow}>
+            <View style={[s.stepDone, { backgroundColor: C.accent }]}><Ionicons name="checkmark" size={12} color="#120D07" /></View>
+            <View style={[s.stepLine, { backgroundColor: C.accent }]} />
+            <View style={[s.stepActive, { backgroundColor: C.accent }]}><Text style={s.stepActiveText}>2</Text></View>
+            <View style={[s.stepLineInactive, { backgroundColor: C.border }]} />
+            <View style={[s.stepInactive, { backgroundColor: C.surfaceAlt, borderColor: C.border }]}><Text style={[s.stepInactiveText, { color: C.textMuted }]}>3</Text></View>
           </View>
-          <View style={styles.stepLabels}>
-            <Text style={styles.stepLabelDone}>Signed In</Text>
-            <Text style={styles.stepLabelActive}>Set Budget</Text>
-            <Text style={styles.stepLabelInactive}>Shop</Text>
+          <View style={s.stepLabels}>
+            <Text style={[s.stepLabelDone, { color: C.accent }]}>Signed In</Text>
+            <Text style={[s.stepLabelActive, { color: C.accent }]}>Set Budget</Text>
+            <Text style={[s.stepLabelInactive, { color: C.textMuted }]}>Shop</Text>
           </View>
-
-          <View style={styles.logoArea}>
-            <View style={styles.logoIcon}>
-              <Ionicons name="wallet" size={36} color="#10B981" />
+          <View style={s.logoArea}>
+            <View style={[s.logoIcon, { backgroundColor: C.accentDim, borderColor: C.accent + '40' }]}>
+              <Ionicons name="wallet" size={36} color={C.accent} />
             </View>
-            <Text style={styles.logoTitle}>{userName ? `Hi, ${userName}! 👋` : 'Almost ready!'}</Text>
-            <Text style={styles.logoSub}>Set your budget before you start shopping.</Text>
+            <Text style={[s.logoTitle, { color: C.text }]}>{userName ? `Hi, ${userName}! 👋` : 'Almost ready!'}</Text>
+            <Text style={[s.logoSub, { color: C.textSub }]}>Set your budget before you start shopping.</Text>
           </View>
-
-          <Animated.View style={[styles.budgetCard, { transform: [{ translateX: shakeAnim }] }]}>
-            <Text style={styles.budgetCardTitle}>What's your budget today?</Text>
-            <Text style={styles.budgetCardSub}>CartLens will alert you as you approach your limit.</Text>
-            <View style={styles.pesoInputWrapper}>
-              <Text style={styles.pesoSign}>₱</Text>
+          <Animated.View style={[s.budgetCard, { backgroundColor: C.surface, borderColor: C.border, transform: [{ translateX: shakeAnim }] }]}>
+            <Text style={[s.budgetCardTitle, { color: C.text }]}>What's your budget today?</Text>
+            <Text style={[s.budgetCardSub, { color: C.textSub }]}>CartLens will alert you as you approach your limit.</Text>
+            <View style={[s.pesoInputWrapper, { backgroundColor: C.surfaceAlt, borderColor: C.borderLight }]}>
+              <Text style={[s.pesoSign, { color: C.accent }]}>₱</Text>
               <TextInput
-                style={styles.pesoInput}
-                value={budgetInput}
-                onChangeText={setBudgetInput}
-                placeholder="0.00"
-                placeholderTextColor="#374151"
-                keyboardType="decimal-pad"
-                returnKeyType="done"
-                onSubmitEditing={handleSetBudget}
-                autoFocus
+                style={[s.pesoInput, { color: C.text }]}
+                value={budgetInput} onChangeText={setBudgetInput}
+                placeholder="0.00" placeholderTextColor={C.textMuted}
+                keyboardType="decimal-pad" returnKeyType="done"
+                onSubmitEditing={handleSetBudget} autoFocus
               />
             </View>
-            <TouchableOpacity style={styles.primaryBtn} onPress={handleSetBudget} activeOpacity={0.85}>
-              <Text style={styles.primaryBtnText}>Start Shopping</Text>
-              <Ionicons name="arrow-forward" size={18} color="#0A0F1E" />
+            <TouchableOpacity style={[s.primaryBtn, { backgroundColor: C.accent }]} onPress={handleSetBudget} activeOpacity={0.85}>
+              <Text style={s.primaryBtnText}>Start Shopping</Text>
+              <Ionicons name="arrow-forward" size={18} color="#120D07" />
             </TouchableOpacity>
           </Animated.View>
-
-          <TouchableOpacity style={styles.logoutLink} onPress={handleLogout}>
-            <Ionicons name="log-out-outline" size={14} color="#4B5563" />
-            <Text style={styles.logoutLinkText}>Not you? Log out</Text>
+          <TouchableOpacity style={s.logoutLink} onPress={handleLogout}>
+            <Ionicons name="log-out-outline" size={14} color={C.textMuted} />
+            <Text style={[s.logoutLinkText, { color: C.textMuted }]}>Not you? Log out</Text>
           </TouchableOpacity>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -428,305 +358,308 @@ export default function CartScreen() {
 
   // ── Main Cart Screen ─────────────────────────────────────────────────────────
   return (
-    <SafeAreaView style={styles.safeArea}>
-      {/* Edit Modal — rendered at top level so it's above everything */}
-      <EditModal
-        key={editingItem?.id ?? 'none'}
-        item={editingItem}
-        onClose={() => setEditingItem(null)}
-        onSave={handleSaveEdit}
-      />
+    <SafeAreaView style={[s.safeArea, { backgroundColor: C.bg }]} edges={['top']}>
+      <EditModal key={editingItem?.id ?? 'none'} item={editingItem} onClose={() => setEditingItem(null)} onSave={handleSaveEdit} C={C} />
 
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={{ flex: 1 }}
-      >
-        {/* Header */}
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.headerTitle}>My Cart</Text>
-            <Text style={styles.headerSub}>{items.length} item{items.length !== 1 ? 's' : ''}</Text>
-          </View>
-          <View style={styles.headerActions}>
-            <TouchableOpacity style={styles.iconActionBtn} onPress={() => router.push('/history' as any)}>
-              <Ionicons name="time-outline" size={20} color="#9CA3AF" />
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => { setBudgetSet(false); setBudget(''); sessionStore.clearBudget(); }}
-              style={styles.budgetPill}
-            >
-              <Ionicons name="wallet-outline" size={13} color="#10B981" />
-              <Text style={styles.budgetPillText}>{formatPeso(budgetNum)}</Text>
-              <Ionicons name="pencil-outline" size={11} color="#6B7280" />
-            </TouchableOpacity>
-          </View>
-        </View>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+        <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
 
-        {/* Total Banner */}
-        <View style={styles.totalBanner}>
-          <View>
-            <Text style={styles.totalLabel}>Cart Total</Text>
-            <Text style={[styles.totalAmount, budgetNum > 0 && total > budgetNum && { color: '#EF4444' }]}>
-              {formatPeso(total)}
-            </Text>
-          </View>
-          {items.length > 0 && (
-            <TouchableOpacity style={styles.saveSessionBtn} onPress={handleSaveSession} activeOpacity={0.85}>
-              <Ionicons name="save-outline" size={16} color="#0A0F1E" />
-              <Text style={styles.saveSessionText}>Save Session</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {/* Budget Meter */}
-        {budgetNum > 0 && <BudgetMeter total={total} budget={budgetNum} />}
-
-        {/* Add Item Form */}
-        <Animated.View style={[styles.addForm, { transform: [{ translateX: shakeAnim }] }]}>
-          <Text style={styles.formTitle}>Add Item</Text>
-          <TextInput
-            style={[styles.textInput, { marginBottom: 8 }]}
-            value={itemName}
-            onChangeText={setItemName}
-            placeholder="Product name"
-            placeholderTextColor="#374151"
-            returnKeyType="next"
-            onSubmitEditing={() => priceRef.current?.focus()}
-            blurOnSubmit={false}
-          />
-          <View style={styles.formRow}>
-            <View style={styles.priceInputWrapper}>
-              <Text style={styles.pesoPrefixSmall}>₱</Text>
-              <TextInput
-                ref={priceRef}
-                style={styles.priceInput}
-                value={itemPrice}
-                onChangeText={setItemPrice}
-                placeholder="Unit price"
-                placeholderTextColor="#374151"
-                keyboardType="decimal-pad"
-                returnKeyType="next"
-                onSubmitEditing={() => qtyRef.current?.focus()}
-                blurOnSubmit={false}
-              />
+          {/* Header */}
+          <View style={s.header}>
+            <View>
+              <Text style={[s.headerTitle, { color: C.text }]}>My Cart</Text>
+              <Text style={[s.headerSub, { color: C.textSub }]}>{items.length} item{items.length !== 1 ? 's' : ''}</Text>
             </View>
-            <View style={styles.qtyInputWrapper}>
-              <Ionicons name="layers-outline" size={14} color="#4B5563" style={{ marginRight: 4 }} />
-              <TextInput
-                ref={qtyRef}
-                style={styles.qtyInput}
-                value={itemQty}
-                onChangeText={setItemQty}
-                placeholder="Qty"
-                placeholderTextColor="#374151"
-                keyboardType="number-pad"
-                returnKeyType="done"
-                onSubmitEditing={handleAddItem}
-              />
+            <View style={s.headerActions}>
+              <TouchableOpacity style={[s.iconActionBtn, { backgroundColor: C.surface, borderColor: C.border }]} onPress={() => router.push('/history' as any)}>
+                <Ionicons name="time-outline" size={20} color={C.textSub} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => { setBudgetSet(false); setBudget(''); sessionStore.clearBudget(); }}
+                style={[s.budgetPill, { backgroundColor: C.surface, borderColor: C.border }]}
+              >
+                <Ionicons name="wallet-outline" size={13} color={C.accent} />
+                <Text style={[s.budgetPillText, { color: C.text }]}>{formatPeso(budgetNum)}</Text>
+                <Ionicons name="pencil-outline" size={11} color={C.textMuted} />
+              </TouchableOpacity>
             </View>
-            {unitPriceNum > 0 && qtyNum > 0 && (
-              <View style={styles.lineTotalBadge}>
-                <Text style={styles.lineTotalLabel}>Total</Text>
-                <Text style={styles.lineTotalValue}>{formatPeso(lineTotal)}</Text>
-              </View>
+          </View>
+
+          {/* Total Banner */}
+          <View style={[s.totalBanner, { backgroundColor: C.surface, borderColor: C.border }]}>
+            <View>
+              <Text style={[s.totalLabel, { color: C.textSub }]}>Cart Total</Text>
+              <Text style={[s.totalAmount, { color: C.accent }, budgetNum > 0 && total > budgetNum && { color: '#EF4444' }]}>
+                {formatPeso(total)}
+              </Text>
+            </View>
+            {items.length > 0 && (
+              <TouchableOpacity style={[s.saveSessionBtn, { backgroundColor: C.accent }]} onPress={handleSaveSession} activeOpacity={0.85}>
+                <Ionicons name="save-outline" size={16} color="#120D07" />
+                <Text style={s.saveSessionText}>Save Session</Text>
+              </TouchableOpacity>
             )}
           </View>
-          <TouchableOpacity style={styles.addBtn} onPress={handleAddItem} activeOpacity={0.85}>
-            <Ionicons name="add-circle-outline" size={20} color="#0A0F1E" />
-            <Text style={styles.addBtnText}>Add Item</Text>
-          </TouchableOpacity>
-        </Animated.View>
 
-        {/* List Header */}
-        <View style={styles.listHeader}>
-          <View>
-            <Text style={styles.listTitle}>Items</Text>
-            {items.length > 0 && <Text style={styles.editHint}>Tap ✏️ to edit an item</Text>}
+          {/* Budget Meter */}
+          {budgetNum > 0 && <BudgetMeter total={total} budget={budgetNum} C={C} />}
+
+          {/* Add manually button */}
+          <View style={s.addEntryRow}>
+            <TouchableOpacity
+              style={[s.addManuallyBtn, { backgroundColor: C.surface, borderColor: C.accent + '40' }]}
+              onPress={() => { setShowAddForm(true); setTimeout(() => nameInputRef.current?.focus(), 100); }}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="create-outline" size={18} color={C.accent} />
+              <Text style={[s.addManuallyText, { color: C.accent }]}>Add manually</Text>
+            </TouchableOpacity>
           </View>
-          {items.length > 0 && (
-            <TouchableOpacity onPress={() =>
-              Alert.alert('Clear Cart', 'Remove all items?', [
+
+          {/* List Header */}
+          <View style={s.listHeader}>
+            <View>
+              <Text style={[s.listTitle, { color: C.textSub }]}>Items</Text>
+              {items.length > 0 && <Text style={[s.editHint, { color: C.textMuted }]}>Tap ✏️ to edit an item</Text>}
+            </View>
+            {items.length > 0 && (
+              <TouchableOpacity onPress={() => Alert.alert('Clear Cart', 'Remove all items?', [
                 { text: 'Cancel', style: 'cancel' },
                 { text: 'Clear', style: 'destructive', onPress: () => setItems([]) },
-              ])
-            }>
-              <Text style={styles.clearText}>Clear All</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {items.length === 0 ? (
-          <View style={styles.emptyState}>
-            <Ionicons name="basket-outline" size={48} color="#1F2937" />
-            <Text style={styles.emptyTitle}>Your cart is empty</Text>
-            <Text style={styles.emptySubtitle}>Add items above or tap 📷 to scan a price tag</Text>
-          </View>
-        ) : (
-          <FlatList
-            data={items}
-            keyExtractor={(i) => i.id}
-            renderItem={({ item, index }) => (
-              <CartItemRow
-                item={item}
-                index={index}
-                onDelete={handleDeleteItem}
-                onEditPress={(item) => setEditingItem(item)}
-              />
+              ])}>
+                <Text style={s.clearText}>Clear All</Text>
+              </TouchableOpacity>
             )}
-            contentContainerStyle={styles.listContent}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          />
-        )}
+          </View>
+
+          {items.length === 0 ? (
+            <View style={s.emptyState}>
+              <View style={[s.emptyIconCircle, { backgroundColor: C.accentDim, borderColor: C.accent + '40' }]}>
+                <Ionicons name="basket-outline" size={40} color={C.accent} />
+              </View>
+              <Text style={[s.emptyTitle, { color: C.textSub }]}>Your Cart is Empty</Text>
+              <Text style={[s.emptySubtitle, { color: C.textMuted }]}>Tap the camera button to scan a price tag, or add items manually.</Text>
+            </View>
+          ) : (
+            <View style={s.listContentWrapper}>
+              {items.map((item, index) => (
+                <CartItemRow key={item.id} item={item} index={index} onDelete={handleDeleteItem} onEditPress={(i) => setEditingItem(i)} C={C} />
+              ))}
+            </View>
+          )}
+
+          <View style={{ height: 80 }} />
+        </ScrollView>
+
+        {/* Manual Add Bottom Sheet */}
+        <Modal
+          visible={showAddForm} transparent animationType="slide"
+          onRequestClose={() => { setShowAddForm(false); Keyboard.dismiss(); }}
+        >
+          <TouchableOpacity style={[s.sheetBackdrop, { backgroundColor: 'rgba(0,0,0,0.5)' }]} activeOpacity={1} onPress={() => { setShowAddForm(false); Keyboard.dismiss(); }} />
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={[s.sheetWrapper, { backgroundColor: C.surface, borderColor: C.border }]}>
+            <Animated.View style={[s.sheetContent, { transform: [{ translateX: shakeAnim }] }]}>
+              <View style={[s.sheetHandle, { backgroundColor: C.border }]} />
+              <View style={s.sheetHeader}>
+                <Text style={[s.sheetTitle, { color: C.text }]}>Add Item Manually</Text>
+                <TouchableOpacity onPress={() => { setShowAddForm(false); Keyboard.dismiss(); }}>
+                  <Ionicons name="close" size={22} color={C.textSub} />
+                </TouchableOpacity>
+              </View>
+              <TextInput
+                ref={nameInputRef}
+                style={[s.textInput, { backgroundColor: C.surfaceAlt, borderColor: C.borderLight, color: C.text, marginBottom: 10 }]}
+                value={itemName} onChangeText={setItemName}
+                placeholder="Product name" placeholderTextColor={C.textMuted}
+                returnKeyType="next" onSubmitEditing={() => priceRef.current?.focus()} blurOnSubmit={false}
+              />
+              <View style={s.formRow}>
+                <View style={[s.priceInputWrapper, { backgroundColor: C.surfaceAlt, borderColor: C.borderLight }]}>
+                  <Text style={[s.pesoPrefixSmall, { color: C.accent }]}>₱</Text>
+                  <TextInput
+                    ref={priceRef}
+                    style={[s.priceInput, { color: C.text }]}
+                    value={itemPrice} onChangeText={setItemPrice}
+                    placeholder="Unit price" placeholderTextColor={C.textMuted}
+                    keyboardType="decimal-pad" returnKeyType="next"
+                    onSubmitEditing={() => qtyRef.current?.focus()} blurOnSubmit={false}
+                  />
+                </View>
+                <View style={[s.qtyInputWrapper, { backgroundColor: C.surfaceAlt, borderColor: C.borderLight }]}>
+                  <Ionicons name="layers-outline" size={14} color={C.textMuted} style={{ marginRight: 4 }} />
+                  <TextInput
+                    ref={qtyRef}
+                    style={[s.qtyInput, { color: C.text }]}
+                    value={itemQty} onChangeText={setItemQty}
+                    placeholder="Qty" placeholderTextColor={C.textMuted}
+                    keyboardType="number-pad" returnKeyType="done" onSubmitEditing={handleAddItem}
+                  />
+                </View>
+                {unitPriceNum > 0 && qtyNum > 0 && (
+                  <View style={[s.lineTotalBadge, { backgroundColor: C.accentDim, borderColor: C.accent + '30' }]}>
+                    <Text style={[s.lineTotalLabel, { color: C.accent }]}>Total</Text>
+                    <Text style={[s.lineTotalValue, { color: C.accent }]}>{formatPeso(lineTotal)}</Text>
+                  </View>
+                )}
+              </View>
+              <TouchableOpacity style={[s.addBtn, { backgroundColor: C.accent }]} onPress={handleAddItem} activeOpacity={0.85}>
+                <Ionicons name="add-circle-outline" size={20} color="#120D07" />
+                <Text style={s.addBtnText}>Add Item</Text>
+              </TouchableOpacity>
+            </Animated.View>
+          </KeyboardAvoidingView>
+        </Modal>
 
         {/* Camera FAB */}
-        <TouchableOpacity
-          style={styles.cameraFab}
-          onPress={() => router.push('/camera' as any)}
-          activeOpacity={0.85}
-        >
-          <Ionicons name="camera" size={26} color="#0A0F1E" />
+        <TouchableOpacity style={[s.cameraFab, { backgroundColor: C.accent, shadowColor: C.accent }]} onPress={() => router.push('/camera' as any)} activeOpacity={0.85}>
+          <Ionicons name="camera" size={26} color="#120D07" />
         </TouchableOpacity>
       </KeyboardAvoidingView>
 
       <BottomNav active="cart" onChange={(tab) => {
-        if (tab === 'home') router.replace('/' as any);
+        if (tab === 'home') router.replace('/dashboard' as any);
         if (tab === 'history') router.push('/history' as any);
-        if (tab === 'profile') router.replace('/' as any);
-      }} />
+        if (tab === 'chat') router.replace('/chat' as any);
+        if (tab === 'profile') router.replace('/dashboard?tab=profile' as any);
+      }} C={C} />
     </SafeAreaView>
   );
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
+// ─── Styles (layout only — no hardcoded colors) ───────────────────────────────
 
-const COLORS = {
-  bg: '#0A0F1E', surface: '#111827', surfaceAlt: '#1A2235',
-  border: '#1F2937', borderLight: '#243047',
-  accent: '#10B981', accentDim: '#10B98120',
-  text: '#F9FAFB', textSub: '#9CA3AF', textMuted: '#4B5563',
-};
-
-const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: COLORS.bg },
+const s = StyleSheet.create({
+  safeArea: { flex: 1 },
 
   // Budget Setup
   budgetSetupContainer: { flex: 1, paddingHorizontal: 24, justifyContent: 'center' },
   logoArea: { alignItems: 'center', marginBottom: 40 },
-  logoIcon: { width: 80, height: 80, borderRadius: 24, backgroundColor: COLORS.accentDim, borderWidth: 1, borderColor: COLORS.accent + '40', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-  logoTitle: { fontSize: 32, fontWeight: '800', color: COLORS.text, letterSpacing: -0.5 },
-  logoSub: { fontSize: 14, color: COLORS.textSub, marginTop: 4 },
-  budgetCard: { backgroundColor: COLORS.surface, borderRadius: 20, padding: 24, borderWidth: 1, borderColor: COLORS.border },
-  budgetCardTitle: { fontSize: 20, fontWeight: '700', color: COLORS.text, marginBottom: 6 },
-  budgetCardSub: { fontSize: 13, color: COLORS.textSub, marginBottom: 24, lineHeight: 18 },
-  pesoInputWrapper: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.surfaceAlt, borderRadius: 14, borderWidth: 1, borderColor: COLORS.borderLight, paddingHorizontal: 16, marginBottom: 16 },
-  pesoSign: { fontSize: 22, fontWeight: '700', color: COLORS.accent, marginRight: 8 },
-  pesoInput: { flex: 1, fontSize: 28, fontWeight: '600', color: COLORS.text, paddingVertical: 16 },
-  primaryBtn: { backgroundColor: COLORS.accent, borderRadius: 14, paddingVertical: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  primaryBtnText: { fontSize: 16, fontWeight: '700', color: '#0A0F1E' },
+  logoIcon: { width: 80, height: 80, borderRadius: 24, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  logoTitle: { fontSize: 32, fontWeight: '800', letterSpacing: -0.5 },
+  logoSub: { fontSize: 14, marginTop: 4 },
+  budgetCard: { borderRadius: 20, padding: 24, borderWidth: 1 },
+  budgetCardTitle: { fontSize: 20, fontWeight: '700', marginBottom: 6 },
+  budgetCardSub: { fontSize: 13, marginBottom: 24, lineHeight: 18 },
+  pesoInputWrapper: { flexDirection: 'row', alignItems: 'center', borderRadius: 14, borderWidth: 1, paddingHorizontal: 16, marginBottom: 16 },
+  pesoSign: { fontSize: 22, fontWeight: '700', marginRight: 8 },
+  pesoInput: { flex: 1, fontSize: 28, fontWeight: '600', paddingVertical: 16 },
+  primaryBtn: { borderRadius: 14, paddingVertical: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  primaryBtnText: { fontSize: 16, fontWeight: '700', color: '#120D07' },
   stepRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
-  stepDone: { width: 24, height: 24, borderRadius: 12, backgroundColor: COLORS.accent, alignItems: 'center', justifyContent: 'center' },
-  stepActive: { width: 24, height: 24, borderRadius: 12, backgroundColor: COLORS.accent, alignItems: 'center', justifyContent: 'center' },
-  stepActiveText: { fontSize: 11, fontWeight: '800', color: '#0A0F1E' },
-  stepInactive: { width: 24, height: 24, borderRadius: 12, backgroundColor: COLORS.surfaceAlt, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center' },
-  stepInactiveText: { fontSize: 11, fontWeight: '600', color: COLORS.textMuted },
-  stepLine: { flex: 1, height: 2, backgroundColor: COLORS.accent, maxWidth: 48 },
-  stepLineInactive: { flex: 1, height: 2, backgroundColor: COLORS.border, maxWidth: 48 },
+  stepDone: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  stepActive: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  stepActiveText: { fontSize: 11, fontWeight: '800', color: '#120D07' },
+  stepInactive: { width: 24, height: 24, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  stepInactiveText: { fontSize: 11, fontWeight: '600' },
+  stepLine: { flex: 1, height: 2, maxWidth: 48 },
+  stepLineInactive: { flex: 1, height: 2, maxWidth: 48 },
   stepLabels: { flexDirection: 'row', justifyContent: 'center', marginBottom: 32, gap: 32 },
-  stepLabelDone: { fontSize: 11, color: COLORS.accent, fontWeight: '600' },
-  stepLabelActive: { fontSize: 11, color: COLORS.accent, fontWeight: '700' },
-  stepLabelInactive: { fontSize: 11, color: COLORS.textMuted, fontWeight: '600' },
+  stepLabelDone: { fontSize: 11, fontWeight: '600' },
+  stepLabelActive: { fontSize: 11, fontWeight: '700' },
+  stepLabelInactive: { fontSize: 11, fontWeight: '600' },
   logoutLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 20, padding: 8 },
-  logoutLinkText: { fontSize: 13, color: COLORS.textMuted },
+  logoutLinkText: { fontSize: 13 },
 
   // Header
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12 },
-  headerTitle: { fontSize: 26, fontWeight: '800', color: COLORS.text, letterSpacing: -0.5 },
-  headerSub: { fontSize: 12, color: COLORS.textSub, marginTop: 2 },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  iconActionBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center' },
-  budgetPill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 7 },
-  budgetPillText: { fontSize: 13, fontWeight: '600', color: COLORS.text },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 18, paddingBottom: 14 },
+  headerTitle: { fontSize: 30, fontWeight: '800', letterSpacing: -0.5 },
+  headerSub: { fontSize: 13, marginTop: 3 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  iconActionBtn: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  budgetPill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 22, paddingHorizontal: 14, paddingVertical: 9 },
+  budgetPillText: { fontSize: 14, fontWeight: '600' },
 
   // Total Banner
-  totalBanner: { marginHorizontal: 20, backgroundColor: COLORS.surface, borderRadius: 16, paddingHorizontal: 20, paddingVertical: 16, borderWidth: 1, borderColor: COLORS.border, marginBottom: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  totalLabel: { fontSize: 11, fontWeight: '600', color: COLORS.textSub, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 4 },
-  totalAmount: { fontSize: 36, fontWeight: '800', color: COLORS.accent, letterSpacing: -1 },
-  saveSessionBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: COLORS.accent, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 },
-  saveSessionText: { fontSize: 13, fontWeight: '700', color: '#0A0F1E' },
+  totalBanner: { marginHorizontal: 20, borderRadius: 18, paddingHorizontal: 22, paddingVertical: 18, borderWidth: 1, marginBottom: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  totalLabel: { fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 5 },
+  totalAmount: { fontSize: 40, fontWeight: '800', letterSpacing: -1 },
+  saveSessionBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12 },
+  saveSessionText: { fontSize: 14, fontWeight: '700', color: '#120D07' },
 
   // Budget Meter
-  meterContainer: { marginHorizontal: 20, marginBottom: 12, backgroundColor: COLORS.surface, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: COLORS.border },
-  meterHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
-  meterLabel: { fontSize: 12, fontWeight: '600', color: COLORS.textSub, textTransform: 'uppercase', letterSpacing: 0.8 },
-  statusBadge: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 },
-  statusText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.3 },
-  trackOuter: { height: 8, backgroundColor: COLORS.surfaceAlt, borderRadius: 999, overflow: 'hidden', marginBottom: 8 },
+  meterContainer: { marginHorizontal: 20, marginBottom: 14, borderRadius: 16, padding: 16, borderWidth: 1 },
+  meterHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  meterLabel: { fontSize: 13, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.8 },
+  statusBadge: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
+  statusText: { fontSize: 12, fontWeight: '700', letterSpacing: 0.3 },
+  trackOuter: { height: 10, borderRadius: 999, overflow: 'hidden', marginBottom: 10 },
   trackFill: { height: '100%', borderRadius: 999 },
   meterFooter: { flexDirection: 'row', justifyContent: 'space-between' },
-  meterSub: { fontSize: 11, color: COLORS.textSub },
+  meterSub: { fontSize: 13 },
 
-  // Add Form
-  addForm: { marginHorizontal: 20, backgroundColor: COLORS.surface, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: COLORS.border, marginBottom: 16 },
-  formTitle: { fontSize: 13, fontWeight: '700', color: COLORS.textSub, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10 },
-  textInput: { backgroundColor: COLORS.surfaceAlt, borderRadius: 12, borderWidth: 1, borderColor: COLORS.borderLight, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, color: COLORS.text },
-  formRow: { flexDirection: 'row', gap: 8, marginBottom: 10, alignItems: 'center' },
-  priceInputWrapper: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.surfaceAlt, borderRadius: 12, borderWidth: 1, borderColor: COLORS.borderLight, paddingLeft: 10, flex: 1.4 },
-  pesoPrefixSmall: { fontSize: 15, fontWeight: '700', color: COLORS.accent },
-  priceInput: { flex: 1, fontSize: 14, fontWeight: '600', color: COLORS.text, paddingVertical: 12, paddingHorizontal: 6 },
-  qtyInputWrapper: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.surfaceAlt, borderRadius: 12, borderWidth: 1, borderColor: COLORS.borderLight, paddingLeft: 10, flex: 0.8 },
-  qtyInput: { flex: 1, fontSize: 14, fontWeight: '600', color: COLORS.text, paddingVertical: 12, paddingRight: 10 },
-  lineTotalBadge: { alignItems: 'center', backgroundColor: COLORS.accentDim, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, borderWidth: 1, borderColor: COLORS.accent + '30' },
-  lineTotalLabel: { fontSize: 9, fontWeight: '700', color: COLORS.accent, textTransform: 'uppercase', letterSpacing: 0.5 },
-  lineTotalValue: { fontSize: 13, fontWeight: '800', color: COLORS.accent },
-  addBtn: { backgroundColor: COLORS.accent, borderRadius: 12, paddingVertical: 13, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  addBtnText: { fontSize: 15, fontWeight: '700', color: '#0A0F1E' },
+  // Add manually
+  addEntryRow: { marginHorizontal: 20, marginBottom: 18 },
+  addManuallyBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 16, paddingVertical: 15, borderWidth: 1 },
+  addManuallyText: { fontSize: 15, fontWeight: '700' },
+
+  // Sheet form fields
+  textInput: { borderRadius: 14, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 14, fontSize: 16 },
+  formRow: { flexDirection: 'row', gap: 8, marginBottom: 12, alignItems: 'center' },
+  priceInputWrapper: { flexDirection: 'row', alignItems: 'center', borderRadius: 14, borderWidth: 1, paddingLeft: 12, flex: 1.4 },
+  pesoPrefixSmall: { fontSize: 17, fontWeight: '700' },
+  priceInput: { flex: 1, fontSize: 15, fontWeight: '600', paddingVertical: 14, paddingHorizontal: 6 },
+  qtyInputWrapper: { flexDirection: 'row', alignItems: 'center', borderRadius: 14, borderWidth: 1, paddingLeft: 12, flex: 0.8 },
+  qtyInput: { flex: 1, fontSize: 15, fontWeight: '600', paddingVertical: 14, paddingRight: 10 },
+  lineTotalBadge: { alignItems: 'center', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1 },
+  lineTotalLabel: { fontSize: 10, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
+  lineTotalValue: { fontSize: 14, fontWeight: '800' },
+  addBtn: { borderRadius: 14, paddingVertical: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  addBtnText: { fontSize: 16, fontWeight: '700', color: '#120D07' },
 
   // List
-  listHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingHorizontal: 20, marginBottom: 8 },
-  listTitle: { fontSize: 13, fontWeight: '700', color: COLORS.textSub, textTransform: 'uppercase', letterSpacing: 0.8 },
-  editHint: { fontSize: 11, color: COLORS.textMuted, marginTop: 2 },
-  clearText: { fontSize: 13, color: '#EF4444', fontWeight: '600' },
-  listContent: { paddingHorizontal: 20, paddingBottom: 120, gap: 8 },
+  listHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingHorizontal: 20, marginBottom: 10 },
+  listTitle: { fontSize: 14, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8 },
+  editHint: { fontSize: 12, marginTop: 3 },
+  clearText: { fontSize: 14, color: '#EF4444', fontWeight: '600' },
+  listContentWrapper: { paddingHorizontal: 20, gap: 10 },
 
   // Item Row
-  itemRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.surface, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, borderWidth: 1, borderColor: COLORS.border, gap: 8 },
-  itemIndex: { width: 24, height: 24, borderRadius: 8, backgroundColor: COLORS.accentDim, alignItems: 'center', justifyContent: 'center' },
-  itemIndexText: { fontSize: 11, fontWeight: '700', color: COLORS.accent },
+  itemRow: { flexDirection: 'row', alignItems: 'center', borderRadius: 14, paddingVertical: 13, paddingHorizontal: 14, borderWidth: 1, gap: 10 },
+  itemIndex: { width: 28, height: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  itemIndexText: { fontSize: 12, fontWeight: '700' },
   itemDetails: { flex: 1 },
-  itemName: { fontSize: 14, fontWeight: '600', color: COLORS.text, flexShrink: 1 },
-  itemMeta: { flexDirection: 'row', alignItems: 'center', marginTop: 4, gap: 5 },
-  metaText: { fontSize: 12, color: COLORS.textSub },
-  metaSep: { fontSize: 11, color: COLORS.textMuted },
-  itemPrice: { fontSize: 14, fontWeight: '800', color: COLORS.accent },
-  editBtn: { padding: 4 },
-  deleteBtn: { padding: 4 },
+  itemName: { fontSize: 15, fontWeight: '600', flexShrink: 1 },
+  itemMeta: { flexDirection: 'row', alignItems: 'center', marginTop: 5, gap: 5 },
+  metaText: { fontSize: 13 },
+  metaSep: { fontSize: 12 },
+  itemPrice: { fontSize: 15, fontWeight: '800' },
+  editBtn: { padding: 5 },
+  deleteBtn: { padding: 5 },
 
   // Edit Modal
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', alignItems: 'center', justifyContent: 'center', padding: 20 },
-  modalContent: { backgroundColor: COLORS.surface, borderRadius: 20, borderWidth: 1, borderColor: COLORS.border, width: '100%', maxWidth: 360, overflow: 'hidden' },
-  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: COLORS.border },
-  modalTitle: { fontSize: 18, fontWeight: '700', color: COLORS.text },
-  modalBody: { paddingHorizontal: 20, paddingVertical: 20 },
-  fieldGroup: { marginBottom: 18 },
-  fieldLabel: { fontSize: 12, fontWeight: '700', color: COLORS.textSub, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 8 },
-  modalInput: { backgroundColor: COLORS.surfaceAlt, borderRadius: 12, borderWidth: 1, borderColor: COLORS.borderLight, paddingHorizontal: 12, paddingVertical: 12, fontSize: 15, color: COLORS.text },
-  priceFieldWrapper: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.surfaceAlt, borderRadius: 12, borderWidth: 1, borderColor: COLORS.borderLight, paddingLeft: 12 },
-  pesoPrefix: { fontSize: 16, fontWeight: '700', color: COLORS.accent, marginRight: 6 },
-  lineTotalPreview: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: COLORS.accentDim, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, borderWidth: 1, borderColor: COLORS.accent + '44' },
-  modalLineTotalLabel: { fontSize: 13, fontWeight: '600', color: COLORS.textSub },
-  lineTotalHighlight: { fontSize: 16, fontWeight: '800', color: COLORS.accent },
-  modalFooter: { flexDirection: 'row', gap: 10, paddingHorizontal: 20, paddingVertical: 16, borderTopWidth: 1, borderTopColor: COLORS.border },
-  modalCancelBtn: { flex: 1, borderRadius: 12, backgroundColor: COLORS.surfaceAlt, borderWidth: 1, borderColor: COLORS.border, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
-  modalCancelText: { fontSize: 14, fontWeight: '700', color: COLORS.textSub },
-  modalSaveBtn: { flex: 1, borderRadius: 12, backgroundColor: COLORS.accent, paddingVertical: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 },
-  modalSaveText: { fontSize: 14, fontWeight: '700', color: '#0A0F1E' },
+  modalContent: { borderRadius: 22, borderWidth: 1, width: '100%', maxWidth: 380, overflow: 'hidden' },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 22, paddingVertical: 18, borderBottomWidth: 1 },
+  modalTitle: { fontSize: 20, fontWeight: '700' },
+  modalBody: { paddingHorizontal: 22, paddingVertical: 22 },
+  fieldGroup: { marginBottom: 20 },
+  fieldLabel: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10 },
+  modalInput: { borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 14, fontSize: 16 },
+  priceFieldWrapper: { flexDirection: 'row', alignItems: 'center', borderRadius: 14, borderWidth: 1, paddingLeft: 14 },
+  pesoPrefix: { fontSize: 18, fontWeight: '700', marginRight: 6 },
+  lineTotalPreview: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, borderWidth: 1 },
+  modalLineTotalLabel: { fontSize: 14, fontWeight: '600' },
+  lineTotalHighlight: { fontSize: 18, fontWeight: '800' },
+  modalFooter: { flexDirection: 'row', gap: 12, paddingHorizontal: 22, paddingVertical: 18, borderTopWidth: 1 },
+  modalCancelBtn: { flex: 1, borderRadius: 14, borderWidth: 1, paddingVertical: 14, alignItems: 'center', justifyContent: 'center' },
+  modalCancelText: { fontSize: 15, fontWeight: '700' },
+  modalSaveBtn: { flex: 1, borderRadius: 14, paddingVertical: 14, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 },
+  modalSaveText: { fontSize: 15, fontWeight: '700', color: '#120D07' },
 
-  // Empty
-  emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 80, gap: 10 },
-  emptyTitle: { fontSize: 16, fontWeight: '700', color: COLORS.textMuted, marginTop: 8 },
-  emptySubtitle: { fontSize: 13, color: COLORS.textMuted, textAlign: 'center' },
+  // Empty state
+  emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 80, gap: 12, paddingHorizontal: 16 },
+  emptyIconCircle: { width: 88, height: 88, borderRadius: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+  emptyTitle: { fontSize: 20, fontWeight: '700', marginTop: 8 },
+  emptySubtitle: { fontSize: 14, textAlign: 'center', lineHeight: 22, paddingHorizontal: 20 },
 
   // Camera FAB
-  cameraFab: { position: 'absolute', bottom: 28, right: 24, width: 62, height: 62, borderRadius: 31, backgroundColor: COLORS.accent, alignItems: 'center', justifyContent: 'center', shadowColor: COLORS.accent, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.45, shadowRadius: 12, elevation: 8 },
+  cameraFab: { position: 'absolute', bottom: 28, right: 24, width: 66, height: 66, borderRadius: 33, alignItems: 'center', justifyContent: 'center', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.45, shadowRadius: 12, elevation: 8 },
+
+  // Bottom Sheet
+  sheetBackdrop: { flex: 1 },
+  sheetWrapper: { borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1 },
+  sheetContent: { padding: 22, paddingBottom: 36 },
+  sheetHandle: { width: 44, height: 5, borderRadius: 3, alignSelf: 'center', marginBottom: 18 },
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 },
+  sheetTitle: { fontSize: 18, fontWeight: '700' },
 });
